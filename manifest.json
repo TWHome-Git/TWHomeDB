@@ -2,7 +2,7 @@
   "version": 1,
   "resources": {
     "EquipmentData.json": 8,
-    "BossTimer.json": 15,
+    "BossTimer.json": 16,
     "DropItem.Json": 3
   }
 }
