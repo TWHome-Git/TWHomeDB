@@ -2,7 +2,7 @@
 
 테일즈위버 도구들이 읽는 **공개 데이터 저장소**입니다. TWChatOverlay · TWEtaChecker 가 `raw.githubusercontent.com/TWHome-Git/TWHomeDB/main/` 에서 받습니다.
 
-| 파일 | 내용 | 누가 고치나 |
+| 파일 | 내용 | 업데이트 |
 |---|---|---|
 | `eta_ranking.json` · `eta_meta.json` · `eta_history.json` · `ranking_index.json` | 에타 랭킹 (매일 08시대) | 자동 |
 | `BossTimer.json` · `DropItem.Json` · `EquipmentData.json` · `manifest.json` · `Recapture supplies.png` | 보스 타이머·드롭 아이템 등 | 수동 |
