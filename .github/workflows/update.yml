@@ -1,0 +1,146 @@
+name: Daily Data Update
+
+on:
+  schedule:
+    - cron: "23 21 * * *"
+  repository_dispatch:
+    types: [manual-update]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "사이트 Last Update가 마지막 수집분과 같아도 다시 수집"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-data-update
+  cancel-in-progress: false
+
+jobs:
+  build_and_run:
+    runs-on: windows-latest
+    timeout-minutes: 330
+    env:
+      AUTO_FROM: "2027-01-01"
+      ETA_WAIT_FOR_UPDATE: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      ETA_POLL_INTERVAL_MIN: "5"
+      ETA_WAIT_MAX_MIN: "240"
+      ETA_FORCE: ${{ inputs.force == true && '1' || '0' }}
+
+    steps:
+      - name: 시작일 확인
+        id: gate
+        shell: bash
+        run: |
+          today=$(date -u -d '+9 hours' +%F)
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [[ "$today" < "$AUTO_FROM" ]]; then
+            echo "오늘(KST $today)은 자동 수집 시작일($AUTO_FROM) 전이라 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Project
+        if: steps.gate.outputs.run == 'true'
+        run: dotnet build TWETA/TWETA.csproj
+
+      - name: Install Playwright Browsers
+        if: steps.gate.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $script = Get-ChildItem -Path "TWETA/bin" -Filter "playwright.ps1" -Recurse | Select-Object -First 1
+          if ($script) {
+              Write-Host "Found script at: $($script.FullName)"
+              & $script.FullName install chromium
+          } else {
+              Write-Error "playwright.ps1 파일을 찾을 수 없습니다. 빌드가 성공했는지 확인하세요."
+              exit 1
+          }
+
+      - name: Run Scraper
+        if: steps.gate.outputs.run == 'true'
+        run: dotnet run --project TWETA/TWETA.csproj --no-build
+
+      - name: Commit and Push changes
+        if: ${{ !cancelled() && steps.gate.outputs.run == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config core.autocrlf true
+
+          TODAY=$(date -u -d '+9 hours' +%F)
+          FILES="eta_ranking.json eta_history.json eta_meta.json"
+          last_update() { sed '1s/^\xEF\xBB\xBF//' | jq -r '.LastUpdate // empty'; }
+
+          KEEP="$RUNNER_TEMP/eta-collected"
+          rm -rf "$KEEP"
+          mkdir -p "$KEEP"
+          mine=""
+          if ! git diff --quiet -- $FILES; then
+            cp $FILES "$KEEP"/
+            mine=$(last_update < "$KEEP/eta_meta.json" || true)
+          fi
+          START=$(git rev-parse HEAD)
+
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+
+            if [ -f "$KEEP/eta_ranking.json" ]; then
+              theirs=$(git show origin/main:eta_meta.json | last_update || true)
+              if [ -n "$mine" ] && [ -n "$theirs" ] && { [[ "$mine" < "$theirs" ]] || { [ "$mine" = "$theirs" ] && [ "$(git rev-parse origin/main)" != "$START" ]; }; }; then
+                echo "같은 갱신분($theirs)이 이미 올라와 있어 이번 수집분은 올리지 않습니다."
+              else
+                cp "$KEEP"/*.json .
+                git add $FILES
+                if git diff --cached --quiet; then
+                  echo "랭킹 변경 없음"
+                else
+                  git commit -q --allow-empty-message -m ""
+                  echo "커밋: Auto-update: $TODAY"
+                fi
+              fi
+            fi
+
+            SHA=$(git log -1 --format=%H -- eta_ranking.json)
+            jq --arg d "$TODAY" --arg s "$SHA" '.[$d] = $s' ranking_index.json > "$RUNNER_TEMP/ranking_index.json"
+            cp "$RUNNER_TEMP/ranking_index.json" ranking_index.json
+            git add ranking_index.json
+            if git diff --cached --quiet; then
+              echo "Index 그대로"
+            else
+              git commit -q --allow-empty-message -m ""
+              echo "커밋: Index: $TODAY → ${SHA:0:7}"
+            fi
+
+            if [ "$(git rev-list --count origin/main..HEAD)" = "0" ]; then
+              echo "올릴 것 없음"
+              exit 0
+            fi
+            if git push -q origin HEAD:main; then
+              echo "올렸습니다"
+              exit 0
+            fi
+            echo "push 가 거절됐습니다 ($attempt/3). 원격을 다시 받아 얹습니다."
+            sleep 10
+          done
+          echo "::error::세 번 시도했지만 올리지 못했습니다."
+          exit 1
