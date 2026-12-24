@@ -3,6 +3,8 @@ name: Daily Data Update
 on:
   schedule:
     - cron: "23 21 * * *"
+    - cron: "23 5 * * *"
+    - cron: "23 9 * * *"
   repository_dispatch:
     types: [manual-update]
   workflow_dispatch:
@@ -25,7 +27,7 @@ jobs:
     timeout-minutes: 330
     env:
       AUTO_FROM: "2027-01-01"
-      ETA_WAIT_FOR_UPDATE: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+      ETA_WAIT_FOR_UPDATE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule != '23 21 * * *')) && '0' || '1' }}
       ETA_POLL_INTERVAL_MIN: "5"
       ETA_WAIT_MAX_MIN: "240"
       ETA_FORCE: ${{ inputs.force == true && '1' || '0' }}
