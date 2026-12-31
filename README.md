@@ -4,7 +4,7 @@
 
 | 파일 | 내용 | 업데이트 |
 |---|---|---|
-| `eta_ranking.json` · `eta_meta.json` · `eta_history.json` · `ranking_index.json` | 에타 랭킹 (매일 09시대) | 자동 |
+| `eta_ranking.json` · `eta_meta.json` · `eta_history.json` · `ranking_index.json` | 에타 랭킹 (매일 08시대) | 자동 |
 | `BossTimer.json` · `DropItem.Json` · `EquipmentData.json` · `manifest.json` · `Recapture supplies.png` | 보스 타이머·드롭 아이템 등 | 수동 |
 
 `ranking_index.json` 은 날짜 → 그날 기준 `eta_ranking.json` 커밋 SHA 입니다.
@@ -12,7 +12,4 @@
 ## 에타 랭킹 자동 수집 (GitHub Actions)
 
 - 워크플로 `.github/workflows/update.yml` 이 수집기 `TWETA/` (.NET + Playwright 크롬) 를 돌려 넥슨 에타 랭킹 페이지를 읽고 위 네 파일을 커밋합니다.
-- 매일 06:23 KST 에 예약돼 있고, 랭킹이 갱신될 때까지 (보통 08:13~08:19 KST) 기다렸다가 수집합니다. 수집은 약 6분 걸립니다.
-- 예약 실행은 워크플로의 `AUTO_FROM` 날짜 (2027-01-01) 부터 수집합니다. 그 전에는 아무것도 하지 않고 끝납니다.
-- 손으로 돌리기: Actions → Daily Data Update → Run workflow. 날짜와 상관없이 바로 수집합니다.
-- 4시간 안에 갱신이 없으면 그 실행은 실패로 끝나고, 그날 날짜는 전날 랭킹을 가리킵니다. 갱신된 뒤 손으로 한 번 돌리면 됩니다.
+- 매일 09:00 KST 에 예약돼 있고, 랭킹이 갱신될 때까지 (보통 08:13~08:19 KST) 기다렸다가 수집합니다. 수집은 약 6분 걸립니다.
