@@ -1,10 +1,6 @@
 name: Daily Data Update
 
 on:
-  schedule:
-    - cron: "23 21 * * *"
-    - cron: "23 5 * * *"
-    - cron: "23 9 * * *"
   repository_dispatch:
     types: [manual-update]
   workflow_dispatch:
