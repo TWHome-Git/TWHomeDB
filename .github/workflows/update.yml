@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 330
     env:
       AUTO_FROM: "2026-12-31"
-      ETA_WAIT_FOR_UPDATE: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule != '23 21 * * *')) && '0' || '1' }}
+      ETA_WAIT_FOR_UPDATE: "0"
       ETA_POLL_INTERVAL_MIN: "5"
       ETA_WAIT_MAX_MIN: "240"
       ETA_FORCE: ${{ inputs.force == true && '1' || '0' }}
